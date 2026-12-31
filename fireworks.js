@@ -38,6 +38,24 @@
   const burstBannerEl = document.getElementById('burstBanner');
   const hintEl = document.getElementById('hint');
 
+  /* ======================== 个性化称呼参数 ======================== */
+  const urlParams = new URLSearchParams(window.location.search);
+  const rawRecipient = (urlParams.get('name') || urlParams.get('to') || urlParams.get('n') || '').trim();
+  const recipient = rawRecipient ? Array.from(rawRecipient).slice(0, 24).join('') : '';
+  const personalizedTitle = recipient ? `祝${recipient}2027新年快乐!` : '祝你2027新年快乐!';
+
+  document.title = personalizedTitle;
+  const setMeta = (selector, value) => {
+    const el = document.querySelector(selector);
+    if (el) el.setAttribute('content', value);
+  };
+  setMeta('meta[property="og:title"]', personalizedTitle);
+  setMeta('meta[name="twitter:title"]', personalizedTitle);
+  setMeta('meta[itemprop="name"]', personalizedTitle);
+  if (recipient && heroTitleEl) {
+    heroTitleEl.textContent = personalizedTitle;
+  }
+
   const salvoBtn = document.getElementById('salvoBtn');
   const textBtn = document.getElementById('textBtn');
   const autoBtn = document.getElementById('autoBtn');
@@ -1012,7 +1030,7 @@
       countdownEl.textContent = `MMXXVII  ·  ${pad(h)} : ${pad(m)} : ${pad(s)}`;
     } else {
       countdownEl.textContent = 'WELCOME TO MMXXVII';
-      heroTitleEl.textContent = '2027 新年快乐';
+      heroTitleEl.textContent = recipient ? personalizedTitle : '2027 新年快乐';
       if (!celebrated2027) {
         celebrated2027 = true;
         if (Math.abs(diff) < 120000) {
