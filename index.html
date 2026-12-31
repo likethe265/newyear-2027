@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta property="og:title" content="2027 · 新年贺礼" />
+  <meta property="og:description" content="轻点夜空，绽放属于你的 2027 香槟金烟花" />
+  <meta name="theme-color" content="#050508" />
+  <title>2027 · 新岁鎏金</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <canvas id="skyCanvas" aria-hidden="true"></canvas>
+  <canvas id="fxCanvas" aria-label="2027元旦烟花画布，点击任意位置燃放烟花"></canvas>
+
+  <!-- 顶部高定标题区 -->
+  <header class="hero" id="hero">
+    <div class="hero-eyebrow" id="heroEyebrow">NEW YEAR&rsquo;S EVE &nbsp;&middot;&nbsp; MMXXVII</div>
+    <h1 class="hero-title" id="heroTitle">2027 岁启华章</h1>
+    <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
+    <div class="countdown" id="countdown" aria-live="polite"></div>
+    <p class="blessing" id="blessing">轻点夜空，以光影致敬新岁</p>
+  </header>
+
+  <!-- 齐射/零点专属浮层（错开粒子烟花中心） -->
+  <div class="burst-banner" id="burstBanner" aria-hidden="true">
+    <div class="banner-rule"></div>
+    <span class="banner-year">HAPPY NEW YEAR</span>
+    <small class="banner-sub">新岁维新 &nbsp;&middot;&nbsp; 万象呈辉</small>
+  </div>
+
+  <!-- 轻提示（首次交互后淡出） -->
+  <div class="hint" id="hint">轻触夜空开启声效与烟花 &nbsp;&middot;&nbsp; 滑动可绘流金星迹</div>
+
+  <!-- 右上角极简声音开关 -->
+  <button class="icon-btn" id="soundQuickBtn" type="button" title="声音开关" aria-label="声音开关">
+    <svg id="soundQuickIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+      <line x1="23" y1="9" x2="17" y2="15"/>
+      <line x1="17" y1="9" x2="23" y2="15"/>
+    </svg>
+  </button>
+
+  <!-- 底部极简黑曜石香槟金控制栏（无廉价 emoji） -->
+  <nav class="dock" id="dock" aria-label="烟花控制栏">
+    <button class="dock-btn accent" id="salvoBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+      </svg>
+      <span>齐射</span>
+    </button>
+    <span class="dock-sep" aria-hidden="true"></span>
+    <button class="dock-btn" id="textBtn" type="button">
+      <span class="serif-num">2027</span>
+    </button>
+    <span class="dock-sep" aria-hidden="true"></span>
+    <button class="dock-btn active" id="autoBtn" type="button" aria-pressed="true">
+      <span id="autoLabel">自动</span>
+    </button>
+    <span class="dock-sep" aria-hidden="true"></span>
+    <button class="dock-btn" id="soundBtn" type="button" aria-pressed="false">
+      <svg id="soundIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+        <line x1="23" y1="9" x2="17" y2="15"/>
+        <line x1="17" y1="9" x2="23" y2="15"/>
+      </svg>
+      <span id="soundLabel">静音</span>
+    </button>
+    <span class="dock-sep" aria-hidden="true"></span>
+    <button class="dock-btn" id="blessingBtn" type="button">
+      <span>寄语</span>
+    </button>
+  </nav>
+
+  <script src="./fireworks.js"></script>
+</body>
+</html>
