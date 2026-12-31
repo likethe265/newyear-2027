@@ -25,6 +25,7 @@
   const MAX_PARTICLES = 2600;
   const MAX_SHELLS = 28;
   const MAX_FLASHES = 14;
+  const MAX_FLARES = 8;
 
   /* ======================== DOM 引用 ======================== */
   const skyCanvas = document.getElementById('skyCanvas');
@@ -82,7 +83,7 @@
 
   function getGlowSprite(hue, sat = 65, light = 72) {
     const qHue = Math.round(((hue % 360) + 360) % 360 / 12) * 12;
-    const qSat = Math.round(sat / 15) * 15;
+    const qSat = Math.min(100, Math.round(sat / 15) * 15);
     const key = `${qHue}-${qSat}-${light}`;
     let c = glowCache.get(key);
     if (c) return c;
@@ -526,6 +527,7 @@
   const particles = [];
   const flashes = [];
   const shockwaves = [];
+  const flares = [];
 
   let autoPlay = true;
   let autoTimer = 0.35;
@@ -544,8 +546,104 @@
     flashes.push({ x, y, hue, sat, radius, alpha, life: 1, decay: rand(1.4, 2.2) });
   }
 
-  function addShockwave(x, y, hue, maxR) {
-    shockwaves.push({ x, y, hue, r: 8, maxR, life: 1, decay: 2.3 });
+  function addShockwave(x, y, hue, maxR, sat = 52, width = 1.6, alpha = 0.32) {
+    shockwaves.push({ x, y, hue, sat, maxR, width, alpha, r: 8, life: 1, decay: 2.1 });
+  }
+
+  function addFlare(x, y, scale = 1) {
+    if (flares.length >= MAX_FLARES) flares.shift();
+    flares.push({
+      x,
+      y,
+      scale,
+      life: 1,
+      decay: rand(1.15, 1.55),
+      angle: rand(-0.28, 0.28),
+    });
+  }
+
+  function explodeRedGlareFirework(x, y, scale = 1.18) {
+    // 强效红色天空闪光 + 炽白核心爆闪
+    const bigRadius = Math.max(viewW, viewH) * 0.56 * scale;
+    const coreRadius = Math.max(viewW, viewH) * 0.26 * scale;
+    addFlash(x, y, 356, 98, bigRadius, 0.68);
+    addFlash(x, y, 8, 92, coreRadius, 0.88);
+    addFlare(x, y, scale);
+
+    // 双重冲击波（炽白内环 + 烈红光环）
+    addShockwave(x, y, 10, 128 * scale, 100, 3.2, 0.72);
+    addShockwave(x, y, 356, 205 * scale, 96, 2.2, 0.54);
+
+    // 更强的震屏反馈与爆裂音效
+    shakeMag = Math.min(11, shakeMag + 5.8 * scale);
+    Sound.playBoom(scale * 1.18, x / viewW, true);
+
+    // 内核炽白高光爆裂（营造极强炫光冲击）
+    const coreCount = Math.round(42 * scale);
+    for (let i = 0; i < coreCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = rand(1.6, 5.4) * scale;
+      spawnParticle({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        hue: pick([0, 6, 355]),
+        sat: 95,
+        light: rand(88, 97),
+        size: rand(2.2, 3.4),
+        glowSize: rand(26, 38),
+        drag: 0.942,
+        gravity: 0.018,
+        decay: rand(0.022, 0.036),
+        flicker: true,
+        flickerFreq: rand(26, 42),
+      });
+    }
+
+    // 主体炽烈正红礼花球（大光晕 + 高饱和）
+    const mainCount = Math.round(115 * scale);
+    for (let i = 0; i < mainCount; i++) {
+      const a = (Math.PI * 2 * i) / mainCount + rand(-0.06, 0.06);
+      const sp = rand(2.4, 7.6) * scale;
+      spawnParticle({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        hue: pick([352, 356, 0, 3, 7]),
+        sat: 98,
+        light: i % 3 === 0 ? 78 : rand(58, 70),
+        size: rand(2.1, 3.2),
+        glowSize: rand(22, 34),
+        drag: 0.974,
+        gravity: 0.042,
+        decay: rand(0.0082, 0.0145),
+        flicker: Math.random() < 0.72,
+        flickerFreq: rand(18, 34),
+        subBurst: i % 9 === 0,
+      });
+    }
+
+    // 外圈流火长尾闪烁红星
+    const outerCount = Math.round(44 * scale);
+    for (let i = 0; i < outerCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = rand(5.2, 8.8) * scale;
+      spawnParticle({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        hue: pick([354, 0, 10]),
+        sat: 100,
+        light: 72,
+        size: rand(1.6, 2.5),
+        glowSize: rand(20, 30),
+        drag: 0.968,
+        gravity: 0.056,
+        decay: rand(0.0068, 0.012),
+        flicker: true,
+        flickerFreq: rand(22, 38),
+      });
+    }
   }
 
   function spawnParticle(opts) {
@@ -921,20 +1019,20 @@
     const x = e.clientX;
     const y = e.clientY;
 
-    explodeFirework(x, y, null, rand(0.88, 1.15));
-    const startX = x + rand(-30, 30);
+    explodeRedGlareFirework(x, y, rand(1.05, 1.28));
+    const startX = x + rand(-24, 24);
     spawnParticle({
       x: startX, y: viewH,
       vx: (x - startX) * 0.08,
       vy: (y - viewH) * 0.09,
-      hue: 42,
-      sat: 55,
-      light: 85,
-      size: 1.8,
-      glowSize: 12,
+      hue: 356,
+      sat: 98,
+      light: 76,
+      size: 2.6,
+      glowSize: 22,
       drag: 0.9,
       gravity: 0,
-      decay: 0.085,
+      decay: 0.08,
       flicker: false,
     });
   });
@@ -944,7 +1042,8 @@
     const now = performance.now();
     if (now - lastDragTime < 52) return;
     lastDragTime = now;
-    spawnMiniBurst(e.clientX, e.clientY, rand(34, 46));
+    spawnMiniBurst(e.clientX, e.clientY, pick([352, 357, 2]));
+    addFlash(e.clientX, e.clientY, 356, 98, 130, 0.24);
   });
 
   window.addEventListener('pointerup', () => { isPointerDown = false; });
@@ -1173,11 +1272,70 @@
         continue;
       }
       sw.r += (sw.maxR - sw.r) * Math.min(1, dt * 8.5);
-      fxCtx.strokeStyle = `hsla(${sw.hue}, 52%, 86%, ${sw.life * 0.32})`;
-      fxCtx.lineWidth = 1.6 * sw.life + 0.4;
+      fxCtx.strokeStyle = `hsla(${sw.hue}, ${sw.sat ?? 52}%, 84%, ${sw.life * (sw.alpha ?? 0.32)})`;
+      fxCtx.lineWidth = (sw.width ?? 1.6) * sw.life + 0.4;
       fxCtx.beginPath();
       fxCtx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
       fxCtx.stroke();
+    }
+
+    // 点击红烟花强效炫光与镜头星芒
+    for (let i = flares.length - 1; i >= 0; i--) {
+      const fl = flares[i];
+      fl.life -= fl.decay * dt;
+      if (fl.life <= 0) {
+        flares.splice(i, 1);
+        continue;
+      }
+      const p = fl.life;
+      const e = p * p;
+      const baseR = 230 * fl.scale * (1.25 - 0.35 * p);
+
+      // 外层炽红光晕 + 中心白炽过曝爆闪
+      const halo = fxCtx.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, baseR);
+      halo.addColorStop(0.0, `rgba(255, 250, 245, ${0.95 * e})`);
+      halo.addColorStop(0.14, `rgba(255, 110, 96, ${0.78 * e})`);
+      halo.addColorStop(0.36, `rgba(255, 24, 36, ${0.46 * e})`);
+      halo.addColorStop(0.68, `rgba(200, 0, 24, ${0.14 * e})`);
+      halo.addColorStop(1.0, 'rgba(180, 0, 20, 0)');
+      fxCtx.fillStyle = halo;
+      fxCtx.beginPath();
+      fxCtx.arc(fl.x, fl.y, baseR, 0, Math.PI * 2);
+      fxCtx.fill();
+
+      // 横向变形镜头光斑拉丝（Anamorphic Flare）
+      fxCtx.save();
+      fxCtx.translate(fl.x, fl.y);
+      fxCtx.rotate(fl.angle);
+      const streakW = Math.max(viewW * 0.62, 340) * fl.scale * (0.82 + 0.25 * (1 - p));
+      const streakH = (12 + 26 * p) * fl.scale;
+      const sg = fxCtx.createLinearGradient(-streakW, 0, streakW, 0);
+      sg.addColorStop(0.0, 'rgba(255, 20, 30, 0)');
+      sg.addColorStop(0.32, `rgba(255, 40, 48, ${0.42 * p})`);
+      sg.addColorStop(0.5, `rgba(255, 242, 232, ${0.92 * p})`);
+      sg.addColorStop(0.68, `rgba(255, 40, 48, ${0.42 * p})`);
+      sg.addColorStop(1.0, 'rgba(255, 20, 30, 0)');
+      fxCtx.fillStyle = sg;
+      fxCtx.fillRect(-streakW, -streakH * 0.5, streakW * 2, streakH);
+
+      // 六芒星放射炫光射线
+      const rays = 6;
+      const rayLen = 190 * fl.scale * (0.75 + 0.35 * (1 - p));
+      for (let r = 0; r < rays; r++) {
+        fxCtx.save();
+        fxCtx.rotate((Math.PI * r) / (rays * 0.5) * 0.5);
+        const rg = fxCtx.createLinearGradient(-rayLen, 0, rayLen, 0);
+        rg.addColorStop(0.0, 'rgba(255, 30, 40, 0)');
+        rg.addColorStop(0.45, `rgba(255, 130, 110, ${0.38 * p})`);
+        rg.addColorStop(0.5, `rgba(255, 250, 245, ${0.72 * p})`);
+        rg.addColorStop(0.55, `rgba(255, 130, 110, ${0.38 * p})`);
+        rg.addColorStop(1.0, 'rgba(255, 30, 40, 0)');
+        fxCtx.fillStyle = rg;
+        const rh = (2.5 + 4 * p) * fl.scale;
+        fxCtx.fillRect(-rayLen, -rh * 0.5, rayLen * 2, rh);
+        fxCtx.restore();
+      }
+      fxCtx.restore();
     }
 
     for (let i = particles.length - 1; i >= 0; i--) {
