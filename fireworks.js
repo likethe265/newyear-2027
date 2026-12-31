@@ -563,20 +563,21 @@
   }
 
   function explodeRedGlareFirework(x, y, scale = 1.18) {
-    // 强效红色天空闪光 + 炽白核心爆闪
-    const bigRadius = Math.max(viewW, viewH) * 0.56 * scale;
-    const coreRadius = Math.max(viewW, viewH) * 0.26 * scale;
-    addFlash(x, y, 356, 98, bigRadius, 0.68);
-    addFlash(x, y, 8, 92, coreRadius, 0.88);
+    // 浓郁柔和的红光泛照：大范围照亮夜空背景 + 温润炽亮核心，无拉丝无刺眼射线
+    const skyWashRadius = Math.max(viewW, viewH) * 0.72 * scale;
+    const bloomRadius = Math.max(viewW, viewH) * 0.42 * scale;
+    const coreRadius = Math.max(viewW, viewH) * 0.22 * scale;
+    addFlash(x, y, 356, 94, skyWashRadius, 0.52);
+    addFlash(x, y, 358, 96, bloomRadius, 0.58);
+    addFlash(x, y, 8, 86, coreRadius, 0.48);
     addFlare(x, y, scale);
 
-    // 双重冲击波（炽白内环 + 烈红光环）
-    addShockwave(x, y, 10, 128 * scale, 100, 3.2, 0.72);
-    addShockwave(x, y, 356, 205 * scale, 96, 2.2, 0.54);
+    // 柔和红色冲击波光环
+    addShockwave(x, y, 358, 168 * scale, 92, 1.8, 0.36);
 
-    // 更强的震屏反馈与爆裂音效
-    shakeMag = Math.min(11, shakeMag + 5.8 * scale);
-    Sound.playBoom(scale * 1.18, x / viewW, true);
+    // 适中震屏反馈与爆裂音效
+    shakeMag = Math.min(8, shakeMag + 3.8 * scale);
+    Sound.playBoom(scale * 1.12, x / viewW, true);
 
     // 内核炽白高光爆裂（营造极强炫光冲击）
     const coreCount = Math.round(42 * scale);
@@ -1279,7 +1280,7 @@
       fxCtx.stroke();
     }
 
-    // 点击红烟花强效炫光与镜头星芒
+    // 点击红烟花柔和弥散红光（照亮背景，无拉丝无星芒）
     for (let i = flares.length - 1; i >= 0; i--) {
       const fl = flares[i];
       fl.life -= fl.decay * dt;
@@ -1289,53 +1290,18 @@
       }
       const p = fl.life;
       const e = p * p;
-      const baseR = 230 * fl.scale * (1.25 - 0.35 * p);
+      const outerR = Math.max(viewW, viewH) * 0.34 * fl.scale * (1.28 - 0.32 * p);
 
-      // 外层炽红光晕 + 中心白炽过曝爆闪
-      const halo = fxCtx.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, baseR);
-      halo.addColorStop(0.0, `rgba(255, 250, 245, ${0.95 * e})`);
-      halo.addColorStop(0.14, `rgba(255, 110, 96, ${0.78 * e})`);
-      halo.addColorStop(0.36, `rgba(255, 24, 36, ${0.46 * e})`);
-      halo.addColorStop(0.68, `rgba(200, 0, 24, ${0.14 * e})`);
-      halo.addColorStop(1.0, 'rgba(180, 0, 20, 0)');
+      const halo = fxCtx.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, outerR);
+      halo.addColorStop(0.0, `rgba(255, 226, 218, ${0.58 * e})`);
+      halo.addColorStop(0.18, `rgba(255, 76, 72, ${0.46 * e})`);
+      halo.addColorStop(0.45, `rgba(220, 20, 36, ${0.26 * e})`);
+      halo.addColorStop(0.75, `rgba(160, 0, 24, ${0.09 * e})`);
+      halo.addColorStop(1.0, 'rgba(120, 0, 18, 0)');
       fxCtx.fillStyle = halo;
       fxCtx.beginPath();
-      fxCtx.arc(fl.x, fl.y, baseR, 0, Math.PI * 2);
+      fxCtx.arc(fl.x, fl.y, outerR, 0, Math.PI * 2);
       fxCtx.fill();
-
-      // 横向变形镜头光斑拉丝（Anamorphic Flare）
-      fxCtx.save();
-      fxCtx.translate(fl.x, fl.y);
-      fxCtx.rotate(fl.angle);
-      const streakW = Math.max(viewW * 0.62, 340) * fl.scale * (0.82 + 0.25 * (1 - p));
-      const streakH = (12 + 26 * p) * fl.scale;
-      const sg = fxCtx.createLinearGradient(-streakW, 0, streakW, 0);
-      sg.addColorStop(0.0, 'rgba(255, 20, 30, 0)');
-      sg.addColorStop(0.32, `rgba(255, 40, 48, ${0.42 * p})`);
-      sg.addColorStop(0.5, `rgba(255, 242, 232, ${0.92 * p})`);
-      sg.addColorStop(0.68, `rgba(255, 40, 48, ${0.42 * p})`);
-      sg.addColorStop(1.0, 'rgba(255, 20, 30, 0)');
-      fxCtx.fillStyle = sg;
-      fxCtx.fillRect(-streakW, -streakH * 0.5, streakW * 2, streakH);
-
-      // 六芒星放射炫光射线
-      const rays = 6;
-      const rayLen = 190 * fl.scale * (0.75 + 0.35 * (1 - p));
-      for (let r = 0; r < rays; r++) {
-        fxCtx.save();
-        fxCtx.rotate((Math.PI * r) / (rays * 0.5) * 0.5);
-        const rg = fxCtx.createLinearGradient(-rayLen, 0, rayLen, 0);
-        rg.addColorStop(0.0, 'rgba(255, 30, 40, 0)');
-        rg.addColorStop(0.45, `rgba(255, 130, 110, ${0.38 * p})`);
-        rg.addColorStop(0.5, `rgba(255, 250, 245, ${0.72 * p})`);
-        rg.addColorStop(0.55, `rgba(255, 130, 110, ${0.38 * p})`);
-        rg.addColorStop(1.0, 'rgba(255, 30, 40, 0)');
-        fxCtx.fillStyle = rg;
-        const rh = (2.5 + 4 * p) * fl.scale;
-        fxCtx.fillRect(-rayLen, -rh * 0.5, rayLen * 2, rh);
-        fxCtx.restore();
-      }
-      fxCtx.restore();
     }
 
     for (let i = particles.length - 1; i >= 0; i--) {
