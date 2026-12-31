@@ -192,6 +192,7 @@
     loaded: false,
     loading: false,
     enabled: true,
+    openingPlayed: false,
     useHtmlAudioFallback: location.protocol === 'file:',
 
     init() {
@@ -210,6 +211,7 @@
       this.ctx.addEventListener('statechange', () => {
         if (this.enabled && this.ctx.state === 'running') {
           this.startAmbience();
+          this.playOpeningAtmosphere();
         }
       });
 
@@ -230,6 +232,10 @@
             .then((buf) => this.ctx.decodeAudioData(buf))
             .then((decoded) => {
               this.buffers[key].push(decoded);
+              if (this.enabled && this.ctx.state === 'running' && (key === 'burst' || key === 'burstSmall')) {
+                this.startAmbience();
+                this.playOpeningAtmosphere();
+              }
             })
             .catch(() => {
               // 忽略单条失败，保留其余已加载采样
@@ -258,6 +264,42 @@
           if (this.enabled && this.ctx.state === 'running') fn();
         }).catch(() => {});
       }
+    },
+
+    unlockAndStart() {
+      if (!this.enabled) return;
+      this.init();
+      if (this.useHtmlAudioFallback) {
+        this.startAmbience();
+        this.playOpeningAtmosphere();
+        return;
+      }
+      if (!this.ctx) return;
+      if (this.ctx.state === 'running') {
+        this.startAmbience();
+        this.playOpeningAtmosphere();
+      } else {
+        this.ctx.resume().then(() => {
+          if (this.enabled && this.ctx.state === 'running') {
+            this.startAmbience();
+            this.playOpeningAtmosphere();
+          }
+        }).catch(() => {});
+      }
+    },
+
+    playOpeningAtmosphere() {
+      if (this.openingPlayed || !this.enabled) return;
+      if (!this.useHtmlAudioFallback) {
+        const hasBurst = this.buffers.burst.length > 0 || this.buffers.burstSmall.length > 0;
+        if (!hasBurst || !this.ctx || this.ctx.state !== 'running') return;
+      }
+      this.openingPlayed = true;
+      // 音频就绪即补播一记热烈开场礼花 + 噼啪碎裂，确保进页第一时间就有氛围
+      this.playBurst(1.05, 0.36, true);
+      setTimeout(() => {
+        if (this.enabled) this.playBurst(0.95, 0.64, true);
+      }, 220);
     },
 
     setEnabled(val, playAck = false) {
@@ -427,12 +469,39 @@
     },
   };
 
-  // 页面加载即默认开启音效并预下载解码全部实录礼花 MP3
-  // 若浏览器策略允许自动播放则立即出声；若受限则在首次交互时自动恢复
+  // 微信内置浏览器自动解锁（WeixinJSBridge 回调在 iOS/Android 微信内可直接拉起声音）
+  function unlockInWeixin() {
+    if (typeof WeixinJSBridge !== 'undefined' && typeof WeixinJSBridge.invoke === 'function') {
+      try {
+        WeixinJSBridge.invoke('getNetworkType', {}, () => {
+          if (Sound.enabled) Sound.unlockAndStart();
+        });
+      } catch (_) {}
+    }
+  }
+
+  // 页面加载即默认开启音效并全力尝试自动播放
   if (!Sound.useHtmlAudioFallback) {
     Sound.init();
   }
   Sound.setEnabled(true, false);
+  Sound.unlockAndStart();
+  unlockInWeixin();
+
+  window.addEventListener('DOMContentLoaded', () => {
+    if (Sound.enabled) Sound.unlockAndStart();
+    unlockInWeixin();
+  });
+  window.addEventListener('load', () => {
+    if (Sound.enabled) Sound.unlockAndStart();
+    unlockInWeixin();
+  });
+  window.addEventListener('pageshow', () => {
+    if (Sound.enabled) Sound.unlockAndStart();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && Sound.enabled) Sound.unlockAndStart();
+  });
 
   /* ======================== 实体池 ======================== */
   const shells = [];
@@ -863,20 +932,22 @@
   window.addEventListener('pointerup', () => { isPointerDown = false; });
   window.addEventListener('pointercancel', () => { isPointerDown = false; });
 
-  // 微信内置浏览器兼容
+  // 微信内置浏览器兼容 + 任意交互自动唤醒音频（无需点击音量键）
   document.addEventListener('WeixinJSBridgeReady', () => {
-    Sound.init();
     if (Sound.enabled) {
-      Sound.whenReady(() => Sound.startAmbience());
+      Sound.unlockAndStart();
+      unlockInWeixin();
     }
   }, false);
-  window.addEventListener('touchstart', () => {
-    if (Sound.enabled && Sound.ctx && Sound.ctx.state === 'suspended') {
-      Sound.ctx.resume().then(() => {
-        if (Sound.enabled) Sound.startAmbience();
-      }).catch(() => {});
+
+  const autoUnlockOnGesture = () => {
+    if (Sound.enabled && (!Sound.ctx || Sound.ctx.state !== 'running')) {
+      Sound.unlockAndStart();
     }
-  }, { passive: true });
+  };
+  ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'].forEach((evt) => {
+    window.addEventListener(evt, autoUnlockOnGesture, { capture: true, passive: true });
+  });
 
   salvoBtn.addEventListener('click', (e) => {
     e.stopPropagation();
