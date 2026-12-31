@@ -191,7 +191,7 @@
     buffers: { lift: [], burst: [], burstSmall: [], crackle: [], crackleSmall: [] },
     loaded: false,
     loading: false,
-    enabled: false,
+    enabled: true,
     useHtmlAudioFallback: location.protocol === 'file:',
 
     init() {
@@ -206,6 +206,12 @@
       this.master = this.ctx.createGain();
       this.master.gain.value = 1.15;
       this.master.connect(this.ctx.destination);
+
+      this.ctx.addEventListener('statechange', () => {
+        if (this.enabled && this.ctx.state === 'running') {
+          this.startAmbience();
+        }
+      });
 
       this.preload();
     },
@@ -421,10 +427,12 @@
     },
   };
 
-  // 页面加载即预下载并解码全部实录礼花 MP3，确保首次点击零延迟发声
+  // 页面加载即默认开启音效并预下载解码全部实录礼花 MP3
+  // 若浏览器策略允许自动播放则立即出声；若受限则在首次交互时自动恢复
   if (!Sound.useHtmlAudioFallback) {
     Sound.init();
   }
+  Sound.setEnabled(true, false);
 
   /* ======================== 实体池 ======================== */
   const shells = [];
@@ -810,7 +818,9 @@
     if (firstInteracted) return;
     firstInteracted = true;
     hintEl.classList.add('hidden');
-    Sound.setEnabled(true, false);
+    if (Sound.enabled) {
+      Sound.whenReady(() => Sound.startAmbience());
+    }
   }
 
   let isPointerDown = false;
@@ -856,10 +866,15 @@
   // 微信内置浏览器兼容
   document.addEventListener('WeixinJSBridgeReady', () => {
     Sound.init();
+    if (Sound.enabled) {
+      Sound.whenReady(() => Sound.startAmbience());
+    }
   }, false);
   window.addEventListener('touchstart', () => {
     if (Sound.enabled && Sound.ctx && Sound.ctx.state === 'suspended') {
-      Sound.ctx.resume().catch(() => {});
+      Sound.ctx.resume().then(() => {
+        if (Sound.enabled) Sound.startAmbience();
+      }).catch(() => {});
     }
   }, { passive: true });
 
